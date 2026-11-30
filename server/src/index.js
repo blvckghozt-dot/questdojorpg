@@ -109,6 +109,17 @@ async function api(req, env, url) {
     return json({ player: view(await getPlayer(env, dev.id), id.acct) });
   }
 
+  // all-time level ranking: ordered by total EXP, never resets
+  if (p === '/api/board' && m === 'GET' && url.searchParams.get('kind') === 'level') {
+    const top = await env.DB.prepare('SELECT id, nick, race, element, exp FROM players WHERE exp > 0 ORDER BY exp DESC, updated ASC LIMIT 50').all();
+    let me = null;
+    if (pl) {
+      const ahead = pl.exp > 0 ? await env.DB.prepare('SELECT COUNT(*) AS n FROM players WHERE exp > ? OR (exp = ? AND updated < ?)').bind(pl.exp, pl.exp, pl.updated).first() : null;
+      me = { score: Dojo.levelOf(pl.exp), rank: ahead ? ahead.n + 1 : null };
+    }
+    return json({ kind: 'level', top: top.results.map((r) => { const level = Dojo.levelOf(r.exp); return { id: r.id, nick: r.nick, race: r.race, element: r.element, level, score: level }; }), me });
+  }
+
   if (p === '/api/board' && m === 'GET') {
     const kind = url.searchParams.get('kind') === 'wins' ? 'w_wins' : 'w_clears', wk = Dojo.weekKey();
     const top = await env.DB.prepare(`SELECT id, nick, race, element, exp, ${kind} AS score FROM players WHERE week = ? AND ${kind} > 0 ORDER BY ${kind} DESC, updated ASC LIMIT 50`).bind(wk).all();

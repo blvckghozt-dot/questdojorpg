@@ -34,7 +34,9 @@
 .my-mu h4{margin:6px 0;font:600 .95rem var(--f-display);color:var(--gold)}
 .mu-row{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:.86rem;margin-bottom:6px}.mu-row>b{min-width:64px}
 .mu-chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:.78rem;margin:1px 2px}.mu-chip.good{background:rgba(85,214,158,.2);color:var(--good)}.mu-chip.bad{background:rgba(239,118,85,.2);color:#ffb09a}
-table.grid.mu,table.grid.rank{width:100%;min-width:0}.grid.mu th:first-child{text-align:left}.rank tr.me td{background:#2a2412}
+table.grid.mu,table.grid.lb{width:100%;min-width:0}.grid.mu th:first-child{text-align:left}.lb tr.me td{background:#2a2412}
+/* ranking table (not .rank: that class is a flex list in questclass.css and breaks the columns) */
+table.grid.lb{table-layout:fixed}.lb th:first-child{width:44px}.lb th:last-child{width:84px}.lb th:nth-child(2),.lb td:nth-child(2){text-align:left}.lb .who,.lb .who>span{min-width:0}
 
 /* dungeons */
 .dg-row h3 small{font:500 .78rem var(--f-data)}

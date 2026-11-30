@@ -435,16 +435,16 @@ function BoardPage() {
   var ts = useState('dungeon'), tab = ts[0], setTab = ts[1];
   var ds = useState(null), data = ds[0], setData = ds[1];
   useEffect(function () { setData(null); Store.board(tab).then(setData).catch(function (e) { setData({ error: apiErr(e) }); }); }, [tab]);
-  var p = Store.get();
+  var p = Store.get(), byLevel = tab === 'level';
   return html`<section class="page board"><div class="panel pad stack">
-    <h3 class="h3">${L('อันดับประจำสัปดาห์', 'Weekly ranks')} <small class="muted">${L('รีเซ็ตวันจันทร์ 00:00 • อีก ', 'Resets Monday 00:00 • in ')}${dur(Dojo.nextMonday() - Date.now())}</small></h3>
-    <${Tabs} value=${tab} onChange=${setTab} items=${[{ id: 'dungeon', label: L('พิชิตดันเจี้ยนมากสุด', 'Most dungeons') }, { id: 'wins', label: L('ชนะประลองมากสุด', 'Most arena wins') }]} />
+    <h3 class="h3">${byLevel ? L('อันดับตลอดกาล', 'All-time ranks') : L('อันดับประจำสัปดาห์', 'Weekly ranks')} <small class="muted">${byLevel ? L('สะสมตลอด ไม่รีเซ็ต', 'Never resets') : L('รีเซ็ตวันจันทร์ 00:00 • อีก ', 'Resets Monday 00:00 • in ') + dur(Dojo.nextMonday() - Date.now())}</small></h3>
+    <${Tabs} value=${tab} onChange=${function (t) { if (t !== tab) { setData(null); setTab(t); } }} items=${[{ id: 'dungeon', label: L('พิชิตดันเจี้ยนมากสุด', 'Most dungeons') }, { id: 'wins', label: L('ชนะประลองมากสุด', 'Most arena wins') }, { id: 'level', label: L('เลเวลสูงสุด', 'Top level') }]} />
     ${!data ? html`<${Loading} />` : data.error ? html`<p class="err">${data.error}</p>` : html`
-      <table class="grid rank"><thead><tr><th>#</th><th>${L('ผู้เล่น', 'Player')}</th><th>${tab === 'dungeon' ? L('ดันเจี้ยน', 'Dungeons') : L('ชนะ', 'Wins')}</th></tr></thead>
+      <table class="grid lb"><thead><tr><th>#</th><th>${L('ผู้เล่น', 'Player')}</th><th>${byLevel ? L('เลเวล', 'Level') : tab === 'dungeon' ? L('ดันเจี้ยน', 'Dungeons') : L('ชนะ', 'Wins')}</th></tr></thead>
         <tbody>${data.top.length ? data.top.map(function (r, i) { return html`<tr key=${r.id} class=${r.id === p.id ? 'me' : ''}><td class="num">${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</td>
-          <td><span class="who"><${Hero} student=${{ race: r.race, element: r.element }} level=${r.level} size=${28} mode="portrait" /><span>${r.nick} <small class="muted">Lv.${r.level} • ${titleOf(r, r.level)}</small></span></span></td><td class="num">${r.score}</td></tr>`; })
-          : html`<tr><td colspan="3" class="muted">${L('ยังไม่มีใครติดอันดับสัปดาห์นี้ เป็นคนแรกเลย!', 'No one on the board yet this week. Be the first!')}</td></tr>`}</tbody></table>
-      <p class="small">${L('อันดับของคุณ: ', 'Your rank: ')}<b>${data.me && data.me.rank ? '#' + data.me.rank : '–'}</b> (${data.me ? data.me.score : 0})</p>`}
+          <td><span class="who"><${Hero} student=${{ race: r.race, element: r.element }} level=${r.level} size=${28} mode="portrait" /><span>${r.nick} <small class="muted">${byLevel ? '' : 'Lv.' + r.level + ' • '}${titleOf(r, r.level)}</small></span></span></td><td class="num">${r.score}</td></tr>`; })
+          : html`<tr><td colspan="3" class="muted">${byLevel ? L('ยังไม่มีใครติดอันดับ เป็นคนแรกเลย!', 'No one on the board yet. Be the first!') : L('ยังไม่มีใครติดอันดับสัปดาห์นี้ เป็นคนแรกเลย!', 'No one on the board yet this week. Be the first!')}</td></tr>`}</tbody></table>
+      <p class="small">${L('อันดับของคุณ: ', 'Your rank: ')}<b>${data.me && data.me.rank ? '#' + data.me.rank : '–'}</b> (${byLevel ? 'Lv.' : ''}${data.me ? data.me.score : byLevel ? 1 : 0})</p>`}
   </div></section>`;
 }
 
