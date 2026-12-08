@@ -45,7 +45,12 @@ async function identify(req, env, tokOverride) {
 // ---------- player rows ----------
 function fresh(p, now = Date.now()) {
   const wk = Dojo.weekKey(now);
-  if (p.week !== wk) { p.week = wk; p.w_clears = 0; p.w_wins = 0; p.w_battles = 0; }
+  if (p.week !== wk) {
+    // keep the finished week's totals one week back (for the "last week" ranks); older weeks are dropped
+    if (p.week === Dojo.weekKey(now - 7 * 864e5)) { p.p_week = p.week; p.p_clears = p.w_clears; p.p_wins = p.w_wins; }
+    else { p.p_week = null; p.p_clears = 0; p.p_wins = 0; }
+    p.week = wk; p.w_clears = 0; p.w_wins = 0; p.w_battles = 0;
+  }
   const e = Dojo.energyNow({ n: p.energy_n, at: p.energy_at }, now); p.energy_n = e.n; p.energy_at = e.at;
   return p;
 }
@@ -62,8 +67,8 @@ function view(p, acct) {
 function pub(p) { const lv = Dojo.levelOf(p.exp); return { id: p.id, nick: p.nick, race: p.race, element: p.element, level: lv }; }
 async function savePlayer(env, p) {
   p.updated = Date.now();
-  await env.DB.prepare('UPDATE players SET nick=?, exp=?, kills=?, week=?, w_clears=?, w_wins=?, w_battles=?, t_clears=?, t_wins=?, t_battles=?, energy_n=?, energy_at=?, updated=? WHERE id=?')
-    .bind(p.nick, p.exp, p.kills, p.week, p.w_clears, p.w_wins, p.w_battles, p.t_clears, p.t_wins, p.t_battles, p.energy_n, p.energy_at, p.updated, p.id).run();
+  await env.DB.prepare('UPDATE players SET nick=?, exp=?, kills=?, week=?, w_clears=?, w_wins=?, w_battles=?, p_week=?, p_clears=?, p_wins=?, t_clears=?, t_wins=?, t_battles=?, energy_n=?, energy_at=?, updated=? WHERE id=?')
+    .bind(p.nick, p.exp, p.kills, p.week, p.w_clears, p.w_wins, p.w_battles, p.p_week ?? null, p.p_clears ?? 0, p.p_wins ?? 0, p.t_clears, p.t_wins, p.t_battles, p.energy_n, p.energy_at, p.updated, p.id).run();
 }
 const getPlayer = (env, id) => env.DB.prepare('SELECT * FROM players WHERE id = ?').bind(id).first();
 
@@ -121,15 +126,20 @@ async function api(req, env, url) {
   }
 
   if (p === '/api/board' && m === 'GET') {
-    const kind = url.searchParams.get('kind') === 'wins' ? 'w_wins' : 'w_clears', wk = Dojo.weekKey();
-    const top = await env.DB.prepare(`SELECT id, nick, race, element, exp, ${kind} AS score FROM players WHERE week = ? AND ${kind} > 0 ORDER BY ${kind} DESC, updated ASC LIMIT 50`).bind(wk).all();
+    const wins = url.searchParams.get('kind') === 'wins', last = url.searchParams.get('period') === 'last';
+    const cur = wins ? 'w_wins' : 'w_clears', old = wins ? 'p_wins' : 'p_clears';
+    const wk = Dojo.weekKey(), pwk = Dojo.weekKey(Date.now() - 7 * 864e5), target = last ? pwk : wk;
+    // this week: the row's current-week counter. Last week: the saved previous-week counter, or the current
+    // counter of a player who has not played since (their row still holds last week's numbers).
+    const score = last ? `CASE WHEN week = ?1 THEN ${cur} WHEN p_week = ?1 THEN ${old} ELSE 0 END` : `CASE WHEN week = ?1 THEN ${cur} ELSE 0 END`;
+    const top = await env.DB.prepare(`SELECT id, nick, race, element, exp, score FROM (SELECT id, nick, race, element, exp, updated, ${score} AS score FROM players) WHERE score > 0 ORDER BY score DESC, updated ASC LIMIT 50`).bind(target).all();
     let me = null;
     if (pl) {
-      const v = view(pl), score = kind === 'w_wins' ? v.week.wins : v.week.clears;
-      const ahead = score > 0 ? await env.DB.prepare(`SELECT COUNT(*) AS n FROM players WHERE week = ? AND (${kind} > ? OR (${kind} = ? AND updated < ?))`).bind(wk, score, score, pl.updated).first() : null;
-      me = { score, rank: score > 0 ? ahead.n + 1 : null };
+      const v = view(pl), mine = last ? (pl.p_week === pwk ? (wins ? pl.p_wins : pl.p_clears) : 0) : (wins ? v.week.wins : v.week.clears);
+      const ahead = mine > 0 ? await env.DB.prepare(`SELECT COUNT(*) AS n FROM (SELECT updated, ${score} AS score FROM players) WHERE score > ?2 OR (score = ?2 AND updated < ?3)`).bind(target, mine, pl.updated).first() : null;
+      me = { score: mine, rank: mine > 0 ? ahead.n + 1 : null };
     }
-    return json({ week: wk, kind: kind === 'w_wins' ? 'wins' : 'dungeon', resetAt: Dojo.nextMonday(), top: top.results.map((r) => ({ id: r.id, nick: r.nick, race: r.race, element: r.element, level: Dojo.levelOf(r.exp), score: r.score })), me });
+    return json({ week: target, period: last ? 'last' : 'this', kind: wins ? 'wins' : 'dungeon', resetAt: last ? null : Dojo.nextMonday(), top: top.results.map((r) => ({ id: r.id, nick: r.nick, race: r.race, element: r.element, level: Dojo.levelOf(r.exp), score: r.score })), me });
   }
 
   if (p === '/api/arena/ws') {

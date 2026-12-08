@@ -62,7 +62,7 @@ var Store = (function () {
     var r = await api('dungeon/finish', { run: run, answers: answers, ms: ms });
     setPlayer(r.player); return r;
   }
-  async function board(kind) { return api('board?kind=' + encodeURIComponent(kind)); }
+  async function board(kind, period) { return api('board?kind=' + encodeURIComponent(kind) + (period === 'last' ? '&period=last' : '')); }
   async function queueCounts() { return api('arena/queue'); }
   function arenaUrl(mode) {
     return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/arena/ws?mode=' + mode + '&lang=' + (UI.lang === 'en' ? 'en' : 'th') + '&token=' + encodeURIComponent(token());
