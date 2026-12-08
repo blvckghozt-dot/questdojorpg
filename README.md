@@ -26,3 +26,5 @@
 - `js/dojo-store.js`: กติกาของ QuestDojo + ที่เก็บข้อมูลผู้เล่น
 - `js/dojo-app.js`, `css/dojo.css`: หน้าจอทั้งหมด
 - ไฟล์ static ล้วน ไม่ต้อง build ยังปิดไม่ให้ search engine เก็บ (`noindex`, `_headers`, `robots.txt`)
+
+- ขึ้นเว็บแล้วไฟล์ JS/CSS ถูกแคช 4 ชม. (ตั้งที่โซน Cloudflare เปลี่ยนผ่าน _headers ไม่ได้): ทุกครั้งที่แก้ js/css ให้เปลี่ยนเลข `?v=` ใน index.html
