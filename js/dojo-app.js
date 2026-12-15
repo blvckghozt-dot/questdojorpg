@@ -531,7 +531,7 @@ function InstallModal(p) {
 }
 
 // ================= SUPPORT (buy the developer a coffee) =================
-var FB_URL = 'https://www.facebook.com/share/19k43qXSV7/';
+var FB_URL = 'https://www.facebook.com/math.a.day.2026';
 function SupportPage() {
   return html`<section class="page support"><div class="panel pad sup">
     <div class="sup-l stack">
@@ -542,7 +542,7 @@ function SupportPage() {
       <p><b>${L('หวังว่าเกมนี้จะมีประโยชน์กับนักเรียนและคุณครูนะครับ', 'I hope it helps students and teachers')}</b> 🙏</p>
       <p>${L('ถ้าเล่นแล้วถูกใจ อยากสนับสนุนค่ากาแฟให้ผมมีแรงดูแลและพัฒนาต่อ สแกนได้ตามความสมัครใจเลยครับ ไม่บังคับ เล่นฟรีเหมือนเดิมตลอด', 'If you enjoy it and want to chip in for coffee so I can keep it running, scan whenever you like. It is never required and the game stays free.')}</p>
       <div class="contact"><b>${L('ติดต่อ แจ้งปัญหา หรือเสนอฟีเจอร์', 'Contact, report a problem or suggest a feature')}</b>
-        <a class="btn fb-btn" href=${FB_URL} target="_blank" rel="noopener">Facebook : Apiwat Pawong</a></div>
+        <a class="btn fb-btn" href=${FB_URL} target="_blank" rel="noopener">Facebook : Math a Day</a></div>
     </div>
     <div class="sup-r stack center">
       <div class="qrcard"><img src="img/promptpay.png" alt=${L('QR พร้อมเพย์ นายอภิวัฒน์ ปาวงค์', 'PromptPay QR, Mr. Apiwat Pawong')} width="260" />
