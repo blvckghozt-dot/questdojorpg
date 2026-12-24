@@ -530,29 +530,21 @@ function InstallModal(p) {
   </${Modal}>`;
 }
 
-// ================= SUPPORT (buy the developer a coffee) =================
+// ================= SUPPORT (membership notice; was "buy a coffee") =================
 var FB_URL = 'https://www.facebook.com/math.a.day.2026';
 function SupportPage() {
-  return html`<section class="page support"><div class="panel pad sup">
-    <div class="sup-l stack">
-      <div class="cup">☕</div>
-      <h2 class="h2">${L('เลี้ยงกาแฟครูสักแก้วไหมครับ', 'Buy the teacher a coffee?')}</h2>
-      <p>${L('สวัสดีครับ ผม ', 'Hi, I’m ')}<b>${L('ครูอภิวัฒน์ ปาวงค์', 'Kru Apiwat Pawong')}</b> ${L('ครูคณิตที่ขี้เกียจจนต้องหาวิธีให้ AI มาช่วยให้ตัวเองสบายที่สุด 😄', 'a maths teacher lazy enough to get AI to do the heavy lifting 😄')}</p>
-      <p>${L('QuestDojo ทำขึ้นเพราะอยากให้นักเรียนได้ฝึกคิดเลขอย่างสนุก ได้เก็บเลเวล ลงดันเจี้ยน และประลองกับเพื่อนทั่วประเทศ ฟรี ๆ', 'QuestDojo exists so students can practise maths for fun: level up, clear dungeons and duel friends across the country, for free.')}</p>
-      <p><b>${L('หวังว่าเกมนี้จะมีประโยชน์กับนักเรียนและคุณครูนะครับ', 'I hope it helps students and teachers')}</b> 🙏</p>
-      <p>${L('ถ้าเล่นแล้วถูกใจ อยากสนับสนุนค่ากาแฟให้ผมมีแรงดูแลและพัฒนาต่อ สแกนได้ตามความสมัครใจเลยครับ ไม่บังคับ เล่นฟรีเหมือนเดิมตลอด', 'If you enjoy it and want to chip in for coffee so I can keep it running, scan whenever you like. It is never required and the game stays free.')}</p>
-      <div class="contact"><b>${L('ติดต่อ แจ้งปัญหา หรือเสนอฟีเจอร์', 'Contact, report a problem or suggest a feature')}</b>
-        <a class="btn fb-btn" href=${FB_URL} target="_blank" rel="noopener">Facebook : Math a Day</a></div>
-    </div>
-    <div class="sup-r stack center">
-      <div class="qrcard"><img src="img/promptpay.png" alt=${L('QR พร้อมเพย์ นายอภิวัฒน์ ปาวงค์', 'PromptPay QR, Mr. Apiwat Pawong')} width="260" />
-        <div class="qrname"><span>${L('ชื่อบัญชี', 'Account name')}</span><b>${L('นายอภิวัฒน์ ปาวงค์', 'Mr. Apiwat Pawong')}</b></div>
-        <div class="qrsub">${L('พร้อมเพย์ · สแกนผ่านแอปธนาคารได้ทุกธนาคาร', 'PromptPay · scan with any Thai banking app')}</div></div>
-      <p class="thanks">${L('ขอบคุณทุกแก้วกาแฟ และทุกกำลังใจครับ 💛', 'Thank you for every coffee and every bit of encouragement 💛')}</p>
-    </div></div></section>`;
+  return html`<section class="page support"><div class="panel pad stack" style="max-width:640px;margin:0 auto">
+<h2 class="h2">☕ ${L('ขอบคุณที่เลี้ยงกาแฟครับ', 'Thank you for the coffee')}</h2>
+<p>${L('ตอนนี้ Math a Day ไม่รับค่ากาแฟแล้ว ใครเคยเลี้ยงไว้ ส่งสลิปและอีเมลที่ใช้เข้าสู่ระบบมาที่เพจ Math a Day รับสิทธิ์ใช้ทุกแอปฟรี 1 ปี (ส่งได้ถึง 31 ม.ค. 2570)', 'Math a Day no longer takes coffee money. If you bought a coffee before, send the slip and your sign-in email to the Math a Day page for one free year of every app (until 31 Jan 2027).')}</p>
+<p><b>${L('สมาชิกได้อะไร', 'What members get')}</b></p>
+<p>${L('แพ็กสำหรับครู: สร้างแบบฝึกและข้อสอบจากทุกแอปได้ไม่จำกัดชุด', 'Teacher plans: unlimited worksheets and exams in every app')}</p>
+<p>${L('GPF Journal Pro (สำหรับสมาชิก กบข.): แจ้งเตือนเมื่อ NAV ออกและเมื่อแผนลงเกินที่ตั้ง จำลองแผนด้วยเงินจริง วางแผนเกษียณและภาษี', 'GPF Journal Pro (for GPF members): alerts for new NAV and plan drops, plan simulation with your money, retirement and tax planning')}</p>
+<p><a href="https://account.mathaday.app/thanks" target="_blank" rel="noopener"><b>🎁 ${L('รับสิทธิ์ฟรี 1 ปี', 'Bought a coffee? Get a free year')}</b></a></p>
+<p><a href="https://account.mathaday.app/pricing" target="_blank" rel="noopener">${L('ดูราคาสมาชิก', 'Membership prices')}</a></p>
+  </div></section>`;
 }
 function Credit() {
-  return html`<p class="credit">QuestDojo RPG • ${L('พัฒนาโดย ครูอภิวัฒน์ ปาวงค์', 'by Kru Apiwat Pawong')} • <a href=${FB_URL} target="_blank" rel="noopener">Facebook</a> • <button class="link" onClick=${function () { setUI({ page: 'support' }); }}>☕ ${L('เลี้ยงกาแฟผู้พัฒนา', 'Buy the developer a coffee')}</button></p>`;
+  return html`<p class="credit">QuestDojo RPG • ${L('พัฒนาโดย ครูอภิวัฒน์ ปาวงค์', 'by Kru Apiwat Pawong')} • <a href=${FB_URL} target="_blank" rel="noopener">Facebook</a> • <button class="link" onClick=${function () { setUI({ page: 'support' }); }}>🎁 ${L('เคยเลี้ยงกาแฟ? รับฟรี 1 ปี', 'Buy the developer a coffee')}</button></p>`;
 }
 
 // ================= SETTINGS =================
@@ -579,7 +571,7 @@ function SettingsPage() {
   </div>
   <div class="panel pad stack"><h3 class="h3">${L('แอปและผู้พัฒนา', 'App & developer')}</h3>
     ${isStandalone() ? html`<p class="small good-text">✓ ${L('ติดตั้งลงเครื่องแล้ว', 'Installed on this device')}</p>` : html`<button class="btn" onClick=${installNow}>📲 ${L('ติดตั้ง QuestDojo ลงเครื่อง', 'Install QuestDojo')}</button>`}
-    <button class="btn" onClick=${function () { setUI({ page: 'support' }); }}>☕ ${L('เลี้ยงกาแฟผู้พัฒนา', 'Buy the developer a coffee')}</button>
+    <button class="btn" onClick=${function () { setUI({ page: 'support' }); }}>🎁 ${L('เคยเลี้ยงกาแฟ? รับฟรี 1 ปี', 'Buy the developer a coffee')}</button>
   </div>
   <${Credit} /></section>`;
 }
