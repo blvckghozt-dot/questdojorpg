@@ -532,6 +532,7 @@ function InstallModal(p) {
 
 // ================= SUPPORT (membership notice; was "buy a coffee") =================
 var FB_URL = 'https://www.facebook.com/math.a.day.2026';
+var SAY_URL = 'https://account.mathaday.app/feedback?app=questdojo';   // the message form lives on the account centre
 function SupportPage() {
   return html`<section class="page support"><div class="panel pad stack" style="max-width:640px;margin:0 auto">
 <h2 class="h2">☕ ${L('ขอบคุณที่เลี้ยงกาแฟครับ', 'Thank you for the coffee')}</h2>
@@ -544,7 +545,7 @@ function SupportPage() {
   </div></section>`;
 }
 function Credit() {
-  return html`<p class="credit">QuestDojo RPG • ${L('พัฒนาโดย ครูอภิวัฒน์ ปาวงค์', 'by Kru Apiwat Pawong')} • <a href=${FB_URL} target="_blank" rel="noopener">Facebook</a> • <button class="link" onClick=${function () { setUI({ page: 'support' }); }}>🎁 ${L('เคยเลี้ยงกาแฟ? รับฟรี 1 ปี', 'Buy the developer a coffee')}</button></p>`;
+  return html`<p class="credit">QuestDojo RPG • ${L('พัฒนาโดย ครูอภิวัฒน์ ปาวงค์', 'by Kru Apiwat Pawong')} • <a href=${FB_URL} target="_blank" rel="noopener">Facebook</a> • <a href=${SAY_URL} target="_blank" rel="noopener">💬 ${L('แจ้งปัญหา / ขอฟีเจอร์', 'Report a problem / Suggest')}</a> • <button class="link" onClick=${function () { setUI({ page: 'support' }); }}>🎁 ${L('เคยเลี้ยงกาแฟ? รับฟรี 1 ปี', 'Buy the developer a coffee')}</button></p>`;
 }
 
 // ================= SETTINGS =================
@@ -571,6 +572,7 @@ function SettingsPage() {
   </div>
   <div class="panel pad stack"><h3 class="h3">${L('แอปและผู้พัฒนา', 'App & developer')}</h3>
     ${isStandalone() ? html`<p class="small good-text">✓ ${L('ติดตั้งลงเครื่องแล้ว', 'Installed on this device')}</p>` : html`<button class="btn" onClick=${installNow}>📲 ${L('ติดตั้ง QuestDojo ลงเครื่อง', 'Install QuestDojo')}</button>`}
+    <a class="btn" style="text-decoration:none;color:var(--text)" href=${SAY_URL} target="_blank" rel="noopener">💬 ${L('แจ้งปัญหา / ขอฟีเจอร์', 'Report a problem / Suggest')}</a>
     <button class="btn" onClick=${function () { setUI({ page: 'support' }); }}>🎁 ${L('เคยเลี้ยงกาแฟ? รับฟรี 1 ปี', 'Buy the developer a coffee')}</button>
   </div>
   <${Credit} /></section>`;
