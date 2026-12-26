@@ -1,5 +1,6 @@
 /* QuestDojo RPG — screens. Uses the QuestClass UI helpers (html, L, Hero, Monster, Modal, sfx, toast, …). */
-UI.page = 'home';
+UI.page = 'speed';
+if (location.hash === '#worksheet') UI.spview = 'sheet';
 UI.run = null;
 UI.duel = null;
 
@@ -57,11 +58,11 @@ function CreateScreen() {
       body: html`<p><b>${Dojo.cleanNick(nick)}</b> • ${raceName(race)} • ${elemName(el)}</p><p class="warn-line">${L('เผ่าและธาตุเลือกได้ครั้งเดียว เปลี่ยนภายหลังไม่ได้ (ชื่อเปลี่ยนได้ตลอด)', 'Race and element are permanent. You can change your name any time.')}</p>`, ok: L('เริ่มผจญภัย', 'Begin') });
     if (!ok) return;
     setBusy(true);
-    try { await Store.create({ nick: nick, race: race, element: el }); sfx('fanfare'); announce({ kind: 'notice', title: L('ยินดีต้อนรับสู่สำนัก!', 'Welcome to the Dojo!'), detail: QC.titleOf(race, el, 1, UI.lang), student: me(), level: 1 }); }
+    try { await Store.create({ nick: nick, race: race, element: el }); setUI({ page: 'home' }); sfx('fanfare'); announce({ kind: 'notice', title: L('ยินดีต้อนรับสู่สำนัก!', 'Welcome to the Dojo!'), detail: QC.titleOf(race, el, 1, UI.lang), student: me(), level: 1 }); }
     catch (e) { failApi(e); setBusy(false); }
   };
   return html`<div class="create">
-    <header class="create-head"><div class="brand-big"><b>QuestDojo</b><small>RPG TRAINING GROUNDS</small></div><${LangToggle} /></header>
+    <header class="create-head"><div class="brand-big"><b>QuestDojo</b><small>RPG TRAINING GROUNDS</small></div><div class="row gap"><button class="btn sm ghost" onClick=${function () { setUI({ page: 'speed' }); }}>${L('กลับ', 'Back')}</button><${LangToggle} /></div></header>
     <${TeacherSay}>${L('ยินดีต้อนรับสู่สำนักฝึก! ตั้งชื่อ เลือกเผ่าและธาตุ แล้วไปฝึกในดันเจี้ยนกัน', 'Welcome to the Dojo! Pick a name, a race and an element, then train in the dungeons.')}</${TeacherSay}>
     <div class="create-grid">
       <div class="panel pad create-preview">
@@ -90,10 +91,11 @@ function CreateScreen() {
 
 // ================= SHELL =================
 var NAV = [
-  { id: 'home', th: 'ตัวละคร', en: 'Hero', icon: 'hall' },
+  { id: 'speed', th: 'ฝึกเร็ว', en: 'Speed', icon: 'training' },
   { id: 'dungeon', th: 'ดันเจี้ยน', en: 'Dungeons', icon: 'dungeon' },
-  { id: 'arena', th: 'ลานประลอง', en: 'Arena', icon: 'arena' },
+  { id: 'arena', th: 'ประลอง', en: 'Arena', icon: 'arena' },
   { id: 'board', th: 'อันดับ', en: 'Ranks', icon: 'oracle' },
+  { id: 'home', th: 'ตัวละคร', en: 'Hero', icon: 'hall' },
   { id: 'settings', th: 'ตั้งค่า', en: 'Settings', icon: 'settings' }
 ];
 function LangToggle() {
@@ -102,7 +104,7 @@ function LangToggle() {
 function TopBar() {
   var p = Store.get(), lv = myLevel(), prog = QC.levelProgress(p.exp, Dojo.LEVEL_REQS), en = Store.energy();
   return html`<header class="dj-top">
-    <button class="dj-me" onClick=${function () { if (!UI.duel) setUI({ page: 'home', run: null }); }}>
+    <button class="dj-me" onClick=${function () { if (!UI.duel && !UI.sprun) setUI({ page: 'home', run: null }); }}>
       <${Hero} student=${me()} level=${lv} size=${40} mode="portrait" />
       <span class="dj-me-txt"><b>${p.nick}</b><small>Lv.${lv} • ${titleOfMe(lv)}</small></span></button>
     <div class="dj-exp"><${ExpBar} pct=${prog.pct} /><small class="num">${p.exp}${prog.next ? ' / ' + prog.next : ''} EXP</small></div>
@@ -111,11 +113,11 @@ function TopBar() {
 }
 function NavBar() {
   return html`<nav class="dj-nav" aria-label=${L('เมนู', 'Menu')}>${NAV.map(function (n) {
-    return html`<button key=${n.id} class=${'dj-tab' + (UI.page === n.id ? ' on' : '')} aria-current=${UI.page === n.id ? 'page' : null} onClick=${function () { setUI({ page: n.id, run: null }); sfx('blip'); }}>
+    return html`<button key=${n.id} class=${'dj-tab' + (UI.page === n.id ? ' on' : '')} aria-current=${UI.page === n.id ? 'page' : null} onClick=${function () { setUI({ page: n.id, run: null, sprun: null, spview: '', modal: null }); sfx('blip'); }}>
       <img src=${'ui/icon-' + n.icon + '.png'} alt="" width="22" height="22" /><span>${L(n.th, n.en)}</span></button>`;
   })}</nav>`;
 }
-var SCENE_OF = { home: 'hall', dungeon: 'game', arena: 'arena', board: 'reports', settings: 'avatars', support: 'hall' };
+var SCENE_OF = { speed: 'game', home: 'hall', dungeon: 'game', arena: 'arena', board: 'reports', settings: 'avatars', support: 'hall' };
 function App() {
   useApp();
   useEffect(function () { var t = setInterval(uiEmit, 30000); return function () { clearInterval(t); }; }, []);
@@ -126,9 +128,15 @@ function App() {
   var st = Store.S, p = Store.get();
   if (st.status === 'loading' && !p) return html`<div class="dj-app create-app"><${Loading} text=${L('กำลังโหลด…', 'Loading…')} /></div>`;
   if (st.status === 'offline' && !p) return html`<div class="dj-app create-app"><div class="create"><${TeacherSay} kind="warn">${L('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่', 'Cannot reach the server. Check the internet and try again.')}</${TeacherSay}><button class="btn gold" onClick=${Store.boot}>${L('ลองใหม่', 'Retry')}</button></div></div>`;
+  // visitors without a character can try speed training and make worksheets straight away
+  if (!p && UI.page !== 'create') return html`<div class="dj-app">
+    ${UI.sprun ? null : html`<header class="dj-top dj-guest"><div class="brand-big"><b>QuestDojo</b></div><div class="row gap"><${LangToggle} /><button class="btn sm gold" onClick=${function () { setUI({ page: 'create' }); }}>${L('สร้างตัวละคร', 'Create a character')}</button></div></header>`}
+    <main class="dj-main"><div class="scene" style=${'--scene:' + Scenes.bg('game')}></div><div class="dj-page">${UI.page === 'support' ? html`<${SupportPage} />` : UI.sprun ? html`<${SpeedRun} key=${UI.sprun.k} run=${UI.sprun} />` : html`<${SpeedPage} />`}</div></main>
+    ${UI.modal === 'sheetlock' ? html`<${SheetLock} />` : null}
+    <${Toasts} /><${Announcements} /><${ConfirmHost} /></div>`;
   if (!p) return html`<div class="dj-app create-app"><${CreateScreen} /><${Toasts} /><${Announcements} /><${ConfirmHost} /></div>`;
-  var page = UI.page, inBattle = (page === 'dungeon' && UI.run) || (page === 'arena' && UI.duel);
-  var body = page === 'dungeon' ? (UI.run ? html`<${DungeonRun} key=${UI.run.k} d=${Dojo.dungeonById[UI.run.id]} />` : html`<${DungeonPage} />`)
+  var page = UI.page, inBattle = (page === 'speed' && UI.sprun) || (page === 'dungeon' && UI.run) || (page === 'arena' && UI.duel);
+  var body = page === 'speed' ? (UI.sprun ? html`<${SpeedRun} key=${UI.sprun.k} run=${UI.sprun} />` : html`<${SpeedPage} />`) : page === 'dungeon' ? (UI.run ? html`<${DungeonRun} key=${UI.run.k} d=${Dojo.dungeonById[UI.run.id]} />` : html`<${DungeonPage} />`)
     : page === 'arena' ? (UI.duel ? html`<${Duel} key=${UI.duel.k} mode=${UI.duel.mode} />` : html`<${ArenaPage} />`) : page === 'board' ? html`<${BoardPage} />` : page === 'settings' ? html`<${SettingsPage} />` : page === 'support' ? html`<${SupportPage} />` : html`<${HomePage} />`;
   var scene = page === 'dungeon' && UI.run ? Scenes.battle(Dojo.dungeonById[UI.run.id].mode) : Scenes.bg(SCENE_OF[page] || 'hall');
   return html`<div class="dj-app">
@@ -140,6 +148,7 @@ function App() {
     ${UI.modal === 'week' ? html`<${WeekModal} onClose=${function () { setUI({ modal: null }); }} />` : null}
     ${UI.modal === 'install' ? html`<${InstallModal} onClose=${function () { setUI({ modal: null }); }} />` : null}
     ${UI.modal === 'rename' ? html`<${RenameModal} onClose=${function () { setUI({ modal: null }); }} />` : null}
+    ${UI.modal === 'sheetlock' ? html`<${SheetLock} />` : null}
     <${LinkModal} />
     <${Toasts} /><${Announcements} /><${ConfirmHost} /></div>`;
 }
@@ -432,18 +441,21 @@ function Duel(p) {
 
 // ================= LEADERBOARD =================
 function BoardPage() {
-  var ts = useState('dungeon'), tab = ts[0], setTab = ts[1];
+  var ts = useState('speed'), tab = ts[0], setTab = ts[1];
   var ps = useState('this'), period = ps[0], setPeriod = ps[1];
   var ds = useState(null), data = ds[0], setData = ds[1];
   var p = Store.get(), byLevel = tab === 'level', last = !byLevel && period === 'last';
   useEffect(function () {
+    if (tab === 'speed') return;
     var alive = true; setData(null);
     Store.board(tab, byLevel ? 'this' : period).then(function (d) { if (alive) setData(d); }).catch(function (e) { if (alive) setData({ error: apiErr(e) }); });
     return function () { alive = false; };
   }, [tab, period]);
+  var tabs = html`<${Tabs} value=${tab} onChange=${function (t) { if (t !== tab) { setData(null); setTab(t); } }} items=${[{ id: 'speed', label: L('ฝึกเร็ว', 'Speed') }, { id: 'dungeon', label: L('พิชิตดันเจี้ยนมากสุด', 'Most dungeons') }, { id: 'wins', label: L('ชนะประลองมากสุด', 'Most arena wins') }, { id: 'level', label: L('เลเวลสูงสุด', 'Top level') }]} />`;
+  if (tab === 'speed') return html`<section class="page board"><div class="panel pad stack"><h3 class="h3">${L('อันดับฝึกเร็ว', 'Speed ranks')} <small class="muted">${L('รายสัปดาห์เริ่มใหม่วันจันทร์ 00:00', 'Weekly ranks restart Monday 00:00')}</small></h3>${tabs}<${SpeedBoard} /></div></section>`;
   return html`<section class="page board"><div class="panel pad stack">
     <h3 class="h3">${byLevel ? L('อันดับตลอดกาล', 'All-time ranks') : last ? L('อันดับสัปดาห์ที่แล้ว', 'Ranks of last week') : L('อันดับประจำสัปดาห์', 'Weekly ranks')} <small class="muted">${byLevel ? L('สะสมตลอด ไม่รีเซ็ต', 'Never resets') : last ? L('สรุปผลแล้ว', 'Final results') : L('รีเซ็ตวันจันทร์ 00:00 • อีก ', 'Resets Monday 00:00 • in ') + dur(Dojo.nextMonday() - Date.now())}</small></h3>
-    <${Tabs} value=${tab} onChange=${function (t) { if (t !== tab) { setData(null); setTab(t); } }} items=${[{ id: 'dungeon', label: L('พิชิตดันเจี้ยนมากสุด', 'Most dungeons') }, { id: 'wins', label: L('ชนะประลองมากสุด', 'Most arena wins') }, { id: 'level', label: L('เลเวลสูงสุด', 'Top level') }]} />
+    ${tabs}
     ${byLevel ? null : html`<div class="seg sm" role="tablist">${[['this', L('สัปดาห์นี้', 'This week')], ['last', L('สัปดาห์ที่แล้ว', 'Last week')]].map(function (o) {
       return html`<button key=${o[0]} role="tab" aria-selected=${period === o[0]} class=${period === o[0] ? 'on' : ''} onClick=${function () { if (period !== o[0]) { setData(null); setPeriod(o[0]); } }}>${o[1]}</button>`;
     })}</div>`}
@@ -464,7 +476,7 @@ async function signOut() {
   var ok = await askConfirm({ title: L('ออกจากระบบ?', 'Sign out?'), body: L('ตัวละครถูกเก็บไว้ในบัญชีแล้ว และจะถูกลบออกจากเครื่องนี้ (เข้าสู่ระบบใหม่เพื่อเล่นต่อ)', 'Your character stays in your account and is removed from this device. Sign in again to continue.') });
   if (!ok) return;
   await fetch(ACCOUNT_URL + '/api/logout', { method: 'POST', credentials: 'include' }).catch(function () { });
-  Store.forgetDevice(); setUI({ page: 'home', run: null, duel: null }); Store.boot();
+  Store.forgetDevice(); setUI({ page: 'speed', run: null, duel: null, sprun: null }); Store.boot();
 }
 function AccountBox(p) {
   var a = Store.S.account, pl = Store.get();

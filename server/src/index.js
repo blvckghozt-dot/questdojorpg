@@ -2,9 +2,11 @@
    - Players: device key (guest) or the Math a Day account session cookie (mad_sid, read from the account D1).
    - Dungeons: the server hands out a seed, rebuilds the 10 questions and checks the answers before giving EXP.
    - Arena: one Durable Object (Lobby) runs the queues and the live duels over WebSockets.
+   - Speed training: the server hands out a seed, marks the typed answers against its own clock, keeps best results per board.
    - Weekly ranks: dungeon clears and arena wins, reset Monday 00:00 (Bangkok). */
 import QC from '../../js/qc-core.js';
 import Dojo from '../../js/dojo-rules.js';
+import Speed from '../../js/dojo-speed.js';
 import GK from './gk.js';
 
 const JSONH = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
@@ -61,7 +63,7 @@ function view(p, acct) {
     id: p.id, nick: p.nick, race: p.race, element: p.element, exp: p.exp, level: Dojo.levelOf(p.exp),
     kills, week: { key: p.week, clears: p.w_clears, wins: p.w_wins, battles: p.w_battles },
     total: { clears: p.t_clears, wins: p.t_wins, battles: p.t_battles },
-    energy: { n: p.energy_n, at: p.energy_at }, linked: !!p.account_id, mine: acct ? p.account_id === acct.id : false
+    energy: { n: p.energy_n, at: p.energy_at }, speed: { day: Speed.dayKey(), exp: p.s_day === Speed.dayKey() ? p.s_exp : 0 }, linked: !!p.account_id, mine: acct ? p.account_id === acct.id : false
   };
 }
 function pub(p) { const lv = Dojo.levelOf(p.exp); return { id: p.id, nick: p.nick, race: p.race, element: p.element, level: lv }; }
@@ -142,6 +144,17 @@ async function api(req, env, url) {
     return json({ week: target, period: last ? 'last' : 'this', kind: wins ? 'wins' : 'dungeon', resetAt: last ? null : Dojo.nextMonday(), top: top.results.map((r) => ({ id: r.id, nick: r.nick, race: r.race, element: r.element, level: Dojo.levelOf(r.exp), score: r.score })), me });
   }
 
+  // speed ranks: this week, last week or all time, for one board
+  if (p === '/api/speed/board' && m === 'GET') {
+    const s = Speed.spec(url.searchParams.get('board')); if (!s) return err(400, 'board');
+    const per = url.searchParams.get('period'), period = per === 'all' ? 'all' : Dojo.weekKey(per === 'last' ? Date.now() - 7 * 864e5 : Date.now());
+    const top = await env.DB.prepare('SELECT p.id, p.nick, p.race, p.element, p.exp, b.points, b.ms, b.ok, b.n FROM speed_best b JOIN players p ON p.id = b.player_id WHERE b.board = ? AND b.period = ? ORDER BY b.points DESC, b.ms, b.at LIMIT 50')
+      .bind(s.board, period).all();
+    const me = pl ? await speedRank(env, s.board, period, pl.id) : null;
+    return json({ board: s.board, period, resetAt: per === 'all' || per === 'last' ? null : Dojo.nextMonday(), me,
+      top: top.results.map((r) => ({ id: r.id, nick: r.nick, race: r.race, element: r.element, level: Dojo.levelOf(r.exp), points: r.points, ms: r.ms, ok: r.ok, n: r.n })) });
+  }
+
   if (p === '/api/arena/ws') {
     if (req.headers.get('upgrade') !== 'websocket') return err(426, 'websocket');
     const tid = await identify(req, env, url.searchParams.get('token') || '');
@@ -201,7 +214,71 @@ async function api(req, env, url) {
     return json({ win: true, exp: d.reward, from, to: Dojo.levelOf(pl.exp), player: view(pl, id.acct) });
   }
 
+  // ---------- speed training ----------
+  if (p === '/api/speed/me' && m === 'GET') {                       // my all-time bests, for the speed page
+    const r = await env.DB.prepare("SELECT board, points, ms, ok, n FROM speed_best WHERE player_id = ? AND period = 'all'").bind(pl.id).all();
+    return json({ best: Object.fromEntries(r.results.map(({ board, ...x }) => [board, x])) });
+  }
+  if (p === '/api/speed/start' && m === 'POST') {
+    const s = Speed.spec(body.board); if (!s) return err(400, 'board');
+    const run = uid(), seed = randU32();
+    await env.DB.prepare('DELETE FROM speed_runs WHERE player_id = ? AND (done = 1 OR started < ?)').bind(pl.id, Date.now() - 3600e3).run();
+    // the clock starts at the very end, so database time is not charged to the player
+    await env.DB.prepare('INSERT INTO speed_runs (id, player_id, board, seed, started) VALUES (?, ?, ?, ?, ?)').bind(run, pl.id, s.board, seed, Date.now()).run();
+    return json({ run, seed });
+  }
+  if (p === '/api/speed/finish' && m === 'POST') {
+    const now = Date.now();
+    // taken once: a second request with the same run finds nothing
+    const run = await env.DB.prepare('UPDATE speed_runs SET done = 1 WHERE id = ? AND player_id = ? AND done = 0 RETURNING *').bind(String(body.run || ''), pl.id).first();
+    if (!run) return err(404, 'run');
+    const s = Speed.spec(run.board), elapsed = now - run.started, ans = body.answers, ms = body.ms;
+    const why = Speed.check(s, ans, ms, body.total, elapsed);
+    if (why) return json({ counted: false, why, player: view(pl, id.acct) });
+    // time cannot be shorter than the server's own clock (less the network allowance)
+    const least = Math.max(0, elapsed - Speed.SLACK), sum = ms.reduce((a, b) => a + b, 0);
+    if (s.kind === 's20' && sum < least) ms[ms.length - 1] += least - sum;
+    const r = Speed.mark(s, Speed.questions(s.board, run.seed), ans, ms, Math.max(Number(body.total) || 0, least));
+    r.time = Math.round(r.time); r.points = Math.round(r.points);
+    const wk = Dojo.weekKey(now); let record = false, rank = null, before = null;
+    if (r.ranked) {
+      const up = `INSERT INTO speed_best (board, period, player_id, points, ms, ok, n, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT (board, period, player_id) DO UPDATE SET points = excluded.points, ms = excluded.ms, ok = excluded.ok, n = excluded.n, at = excluded.at
+        WHERE excluded.points > speed_best.points OR (excluded.points = speed_best.points AND excluded.ms < speed_best.ms)`;
+      const row = (period) => env.DB.prepare(up).bind(s.board, period, pl.id, r.points, r.time, r.ok, r.n, now);
+      const [old, all] = await env.DB.batch([
+        env.DB.prepare("SELECT points, ms FROM speed_best WHERE board = ? AND period = 'all' AND player_id = ?").bind(s.board, pl.id),
+        row('all'), row(wk),
+        env.DB.prepare("DELETE FROM speed_best WHERE player_id = ? AND period NOT IN ('all', ?, ?)").bind(pl.id, wk, Dojo.weekKey(now - 7 * 864e5))
+      ]);
+      before = old.results[0] || null; record = all.meta.changes > 0;
+      rank = (await speedRank(env, s.board, wk, pl.id))?.rank || null;
+    }
+    const from = Dojo.levelOf(pl.exp), exp = r.exp ? await speedExp(env, pl.id, r.exp, now) : 0;
+    const after = await getPlayer(env, pl.id);
+    return json({ counted: true, ...r, record, before, rank, exp, want: r.exp, from, to: Dojo.levelOf(after.exp), player: view(after, id.acct) });
+  }
+
   return err(404, 'notfound');
+}
+
+async function speedRank(env, board, period, pid) {
+  const b = await env.DB.prepare('SELECT points, ms, ok, n, at FROM speed_best WHERE board = ? AND period = ? AND player_id = ?').bind(board, period, pid).first();
+  if (!b) return null;
+  const a = await env.DB.prepare('SELECT COUNT(*) AS n FROM speed_best WHERE board = ?1 AND period = ?2 AND (points > ?3 OR (points = ?3 AND (ms < ?4 OR (ms = ?4 AND at < ?5))))').bind(board, period, b.points, b.ms, b.at).first();
+  return { rank: a.n + 1, points: b.points, ms: b.ms, ok: b.ok, n: b.n };
+}
+// adds EXP up to the daily cap in one statement, so two results at once cannot pass the cap; returns what was really given
+async function speedExp(env, pid, want, now) {
+  const day = Speed.dayKey(now);
+  for (let i = 0; i < 4; i++) {
+    const p = await env.DB.prepare('SELECT s_day, s_exp FROM players WHERE id = ?').bind(pid).first();
+    const had = p.s_day === day ? p.s_exp : 0, give = Math.min(want, Speed.EXP_DAY - had);
+    if (give <= 0) return 0;
+    const u = await env.DB.prepare('UPDATE players SET exp = exp + ?, s_day = ?, s_exp = ?, updated = ? WHERE id = ? AND s_day IS ? AND s_exp = ?').bind(give, day, had + give, now, pid, p.s_day, p.s_exp).run();
+    if (u.meta.changes) return give;
+  }
+  return 0;
 }
 
 export default {
