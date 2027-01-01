@@ -14,6 +14,7 @@ function useApp() {
   useEffect(function () {
     var f = function () { force(function (n) { return n + 1; }); };
     UI.listeners.push(f); var un = Store.subscribe(f);
+    f();   // the server may have answered before this effect ran
     return function () { UI.listeners = UI.listeners.filter(function (x) { return x !== f; }); un(); };
   }, []);
 }

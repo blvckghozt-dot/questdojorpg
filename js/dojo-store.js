@@ -63,6 +63,10 @@ var Store = (function () {
     setPlayer(r.player); return r;
   }
   async function board(kind, period) { return api('board?kind=' + encodeURIComponent(kind) + (period === 'last' ? '&period=last' : '')); }
+  function speedStart(board) { return api('speed/start', { board: board }); }
+  async function speedFinish(run, answers, ms, total) { var r = await api('speed/finish', { run: run, answers: answers, ms: ms, total: total }); setPlayer(r.player); return r; }
+  function speedMe() { return api('speed/me'); }
+  function speedBoard(board, period) { return api('speed/board?board=' + encodeURIComponent(board) + '&period=' + period); }
   async function queueCounts() { return api('arena/queue'); }
   function arenaUrl(mode) {
     return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/arena/ws?mode=' + mode + '&lang=' + (UI.lang === 'en' ? 'en' : 'th') + '&token=' + encodeURIComponent(token());
@@ -92,7 +96,7 @@ var Store = (function () {
   function expOf() { return S.player ? S.player.exp : 0; }
 
   return { S: S, settings: settings, setPref: setPref, subscribe: subscribe, emit: emit, lsGet: lsGet, lsSet: lsSet, errText: errText, expOf: expOf,
-    boot: boot, create: create, rename: rename, link: link, skipLink: skipLink, dungeonStart: dungeonStart, dungeonFinish: dungeonFinish, board: board,
+    boot: boot, create: create, rename: rename, link: link, skipLink: skipLink, dungeonStart: dungeonStart, dungeonFinish: dungeonFinish, board: board, speedStart: speedStart, speedFinish: speedFinish, speedMe: speedMe, speedBoard: speedBoard,
     queueCounts: queueCounts, arenaUrl: arenaUrl, refresh: refresh, deviceKey: deviceKey, useDeviceKey: useDeviceKey, forgetDevice: forgetDevice,
     get: get, asStudent: asStudent, level: level, isAlive: isAlive, week: week, energy: energy, setEnergy: setEnergy, takeNewWeek: takeNewWeek };
 })();

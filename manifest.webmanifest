@@ -1,7 +1,7 @@
 {
   "name": "QuestDojo RPG",
   "short_name": "QuestDojo",
-  "description": "สำนักฝึกคณิตศาสตร์แบบเกม RPG ลงดันเจี้ยน ประลองออนไลน์ เก็บเลเวล",
+  "description": "ฝึกคูณเร็ว หารเร็ว บวกเร็ว ลบเร็ว แบบเกม RPG มีสนามสอบ อันดับ แบบฝึกหัด ดันเจี้ยน และประลองออนไลน์",
   "lang": "th",
   "start_url": "/?source=pwa",
   "scope": "/",
