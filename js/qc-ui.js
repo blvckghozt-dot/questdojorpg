@@ -8,7 +8,15 @@ var UI = {
   modal: null, toasts: [], ann: [], annQueue: [], listeners: [], selection: [], confirm: null
 };
 function uiEmit() { UI.listeners.forEach(function (f) { f(); }); }
-function setUI(patch) { Object.assign(UI, patch); uiEmit(); }
+// which mode was opened: totals only, no player (names in mathaday-account/src/uses.js)
+function useCount() { var q = window.madUses = window.madUses || []; for (var i = 0; i < arguments.length; i++) q.push(arguments[i]); }
+function setUI(patch) {
+  if (patch.page && patch.page !== UI.page && patch.page !== 'speed') useCount('v.' + patch.page);
+  if (patch.spview === 'sheet' && UI.spview !== 'sheet') useCount('v.sheet');
+  if (patch.duel) useCount('duel.' + patch.duel.mode);
+  if (patch.sprun) { var b = patch.sprun.practice ? null : Speed.spec(patch.sprun.board); useCount(b ? 'k.' + b.kind : 'practice', 'o.' + (b ? b.op : patch.sprun.practice.op)); }
+  Object.assign(UI, patch); uiEmit();
+}
 function useApp() {
   var s = useState(0), force = s[1];
   useEffect(function () {

@@ -235,7 +235,7 @@ function DungeonRun(p) {
   var fxc = QC.elemById[pl.element].color, size = Math.min(sprSize(), Math.round((window.innerWidth || 800) * 0.36));
   var begin = async function () {
     audioCtx(); setS(Object.assign({}, s, { phase: 'starting' }));
-    try { var r = await Store.dungeonStart(d.id); run.current = { id: r.run, qs: Dojo.dungeonQuestions(d.id, r.seed), answers: [], ms: [] }; setS(function (o) { return Object.assign({}, o, { phase: 'countdown' }); }); }
+    try { var r = await Store.dungeonStart(d.id); useCount('dungeon'); run.current = { id: r.run, qs: Dojo.dungeonQuestions(d.id, r.seed), answers: [], ms: [] }; setS(function (o) { return Object.assign({}, o, { phase: 'countdown' }); }); }
     catch (e) { failApi(e); if (e.code === 'defeated') { Store.refresh(); setUI({ run: null }); } else setS(function (o) { return Object.assign({}, o, { phase: 'intro' }); }); }
   };
   var startQ = function (i) { lock.current = false; setS(function (o) { return Object.assign({}, o, { phase: 'question', i: i, q: run.current.qs[i], picked: undefined }); }); };
