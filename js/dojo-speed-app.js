@@ -78,7 +78,7 @@ function SpeedPage() {
         <div class="sp-more">
           <button class="sp-card" onClick=${function () { setUI({ spview: 'practice' }); }}><b>${L('ฝึกทีละแม่', 'Practice')}</b><small>${L('ไม่จับเวลา', 'No clock')}</small></button>
           ${Speed.MARATHON.map(function (n) { return html`<button key=${n} class="sp-card" onClick=${function () { setUI({ modal: 'exam:mr.' + op + '.' + n }); }}><b>${L('มาราธอน ', 'Marathon ')}${n}</b><small>${opName(op)} • 30 ${L('นาที', 'min')}</small></button>`; })}
-          <button class="sp-card" onClick=${function () { setUI({ spview: 'sheet' }); }}><b>${L('สร้างแบบฝึกหัด', 'Worksheets')}</b><small>${L('พิมพ์ A4 พร้อมเฉลย', 'Print A4 with answers')}</small></button>
+          <button class="sp-card" onClick=${function () { setUI({ spview: 'sheet' }); }}><b>${L('สร้างแบบฝึกหัด', 'Worksheets')}</b><small>${L('ไฟล์ Word / PDF พร้อมเฉลย', 'Word / PDF files with answers')}</small></button>
         </div>
       </div>
     </div>

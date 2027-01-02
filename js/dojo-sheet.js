@@ -1,6 +1,6 @@
 /* QuestDojo RPG — printable worksheets (A4, with an answer page).
    Free account: 2 sets a month, counted by account.mathaday.app; QuestDojo Pro / Teacher plans: no limit.
-   One set = one draw of questions. Printing the same set again is not counted again. */
+   One set = one draw of questions. The same set again, as PDF, Word or print, is not counted again. */
 var SHEET_ON = /(^|\.)mathaday\.app$/.test(location.hostname);       // elsewhere (local copy) nothing is counted
 var SHEET_KEY = 'qd.sheet', SHEET_PAID = 'qd.sheetPaid';
 var SHEET_COUNTS = [20, 30, 50, 100, 150, 200, 250];
@@ -78,12 +78,22 @@ async function sheetPrint() {
   if (Sheet.busy) return; Sheet.busy = true; uiEmit();
   try { if (await sheetAllow(Sheet.cfg)) window.print(); } finally { Sheet.busy = false; uiEmit(); }
 }
+async function sheetFile(kind) {
+  if (Sheet.busy) return; Sheet.busy = kind; uiEmit();
+  try {
+    var c = Sheet.cfg; if (!await sheetAllow(c)) return;
+    var blob = await SheetFile[kind](c, sheetQuestions(c)), a = document.createElement('a'), url = URL.createObjectURL(blob);
+    a.href = url; a.download = L('แบบฝึกหัด', 'Worksheet') + '-' + c.ops.map(opName).join('-') + '-' + sheetCode(c) + '.' + kind;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+  } catch (e) { console.error(e); toast(L('สร้างไฟล์ไม่สำเร็จ ลองอีกครั้ง', 'Could not make the file. Try again.'), 'err'); }
+  finally { Sheet.busy = false; uiEmit(); }
+}
 function SheetLock() {
   var back = encodeURIComponent(location.origin + '/#worksheet'), close = function () { setUI({ modal: null }); }, net = Sheet.why === 'net', signin = Sheet.why === 'signin';
-  return html`<${Modal} title=${net ? L('ตรวจสิทธิ์ไม่ได้', 'Could not check your access') : signin ? L('เข้าสู่ระบบเพื่อพิมพ์', 'Sign in to print') : L('ใช้สิทธิ์ฟรีของเดือนนี้ครบแล้ว', 'No free sets left this month')} onClose=${close}
+  return html`<${Modal} title=${net ? L('ตรวจสิทธิ์ไม่ได้', 'Could not check your access') : signin ? L('เข้าสู่ระบบเพื่อดาวน์โหลดหรือพิมพ์', 'Sign in to download or print') : L('ใช้สิทธิ์ฟรีของเดือนนี้ครบแล้ว', 'No free sets left this month')} onClose=${close}
     footer=${html`<button class="btn ghost" onClick=${close}>${L('ปิด', 'Close')}</button>${net ? null : html`<a class="btn" href=${ACCOUNT_URL + '/pricing?return=' + back}>${L('ดูราคาสมาชิก', 'Membership prices')}</a>`}${signin ? html`<a class="btn gold" href=${ACCOUNT_URL + '/?return=' + back}>${L('เข้าสู่ระบบ', 'Sign in')}</a>` : null}`}>
-    <p>${net ? L('ต่ออินเทอร์เน็ตแล้วลองอีกครั้ง', 'Connect to the internet and try again.') : signin ? L('บัญชีฟรีพิมพ์แบบฝึกหัดได้เดือนละ 2 ชุด ชุดที่ตั้งไว้จะยังอยู่เมื่อกลับมา', 'A free account prints 2 sets a month. This set will still be here when you come back.')
-      : L('สมาชิกสร้างและพิมพ์ได้ไม่จำกัดชุด ชุดที่พิมพ์ไปแล้วยังพิมพ์ซ้ำได้ในเครื่องนี้ เกมและอันดับเล่นฟรีเหมือนเดิม', 'Members print without a limit. Sets already printed can be printed again on this device. The game stays free.')}</p></${Modal}>`;
+    <p>${net ? L('ต่ออินเทอร์เน็ตแล้วลองอีกครั้ง', 'Connect to the internet and try again.') : signin ? L('บัญชีฟรีดาวน์โหลดหรือพิมพ์แบบฝึกหัดได้เดือนละ 2 ชุด ชุดที่ตั้งไว้จะยังอยู่เมื่อกลับมา', 'A free account downloads or prints 2 sets a month. This set will still be here when you come back.')
+      : L('สมาชิกดาวน์โหลดและพิมพ์ได้ไม่จำกัดชุด ชุดที่ใช้สิทธิ์ไปแล้วยังโหลดหรือพิมพ์ซ้ำได้ในเครื่องนี้ เกมและอันดับเล่นฟรีเหมือนเดิม', 'Members download and print without a limit. Sets already counted can be used again on this device. The game stays free.')}</p></${Modal}>`;
 }
 
 // ================= PAGE =================
@@ -122,9 +132,10 @@ function SheetPage() {
       <div class="field"><span>${L('คอลัมน์', 'Columns')}</span>${seg([[2, 2], [3, 3], [4, 4]].slice(0, sheetMaxCols(c) - 1), c.cols, function (n) { sheetSet({ cols: n }); })}</div>
       <label class="field"><span>${L('หัวกระดาษ', 'Title')}</span><input type="text" maxlength="80" value=${c.title} placeholder=${sheetTitle(Object.assign({}, c, { title: '' }))} onInput=${function (e) { sheetSet({ title: e.target.value }); }} /></label>
       <label class="field"><span>${L('ท้ายกระดาษ เช่น ชื่อโรงเรียน', 'Footer, e.g. your school')}</span><input type="text" maxlength="80" value=${c.foot} onInput=${function (e) { sheetSet({ foot: e.target.value }); }} /></label>
-      <label class="switch"><input type="checkbox" checked=${c.key} onChange=${function (e) { sheetSet({ key: e.target.checked }); }} />${L('พิมพ์หน้าเฉลยด้วย', 'Include the answer page')}</label>
-      <div class="row gap wrap"><button class="btn gold big" disabled=${empty || Sheet.busy} onClick=${sheetPrint}>${L('พิมพ์ / บันทึก PDF', 'Print / save PDF')}</button><button class="btn" disabled=${empty} onClick=${function () { sheetNew({}); sfx('blip'); }}>${L('สุ่มโจทย์ใหม่', 'New questions')}</button></div>
-      <p class="small muted">${empty ? L('เลือกอย่างน้อย 1 แม่', 'Pick at least one table') : acc && acc.paid ? L('สมาชิก: ไม่จำกัดจำนวนชุด', 'Member: no limit') : on && Sheet.info.signedIn && acc && acc.free ? L('ฟรีเดือนนี้เหลือ ', 'Free sets left: ') + acc.free.left + '/' + acc.free.limit + L(' ชุด นับตอนพิมพ์ พิมพ์ชุดเดิมซ้ำไม่นับเพิ่ม', '. Counted when you print; the same set again is free.') : L('บัญชีฟรีพิมพ์ได้เดือนละ 2 ชุด สมาชิกไม่จำกัด', 'Free account: 2 sets a month. Members: no limit.')}</p>
+      <label class="switch"><input type="checkbox" checked=${c.key} onChange=${function (e) { sheetSet({ key: e.target.checked }); }} />${L('ใส่หน้าเฉลยต่อท้าย', 'Include the answer page')}</label>
+      <div class="row gap wrap">${[['pdf', 'PDF'], ['docx', 'Word']].map(function (k) { return html`<button key=${k[0]} class="btn gold big" disabled=${empty || Sheet.busy} onClick=${function () { sheetFile(k[0]); }}>${Sheet.busy === k[0] ? L('กำลังสร้าง…', 'Making…') : L('ดาวน์โหลด ', 'Download ') + k[1]}</button>`; })}</div>
+      <div class="row gap wrap"><button class="btn" disabled=${empty || Sheet.busy} onClick=${sheetPrint}>${L('พิมพ์', 'Print')}</button><button class="btn" disabled=${empty || Sheet.busy} onClick=${function () { sheetNew({}); sfx('blip'); }}>${L('สุ่มโจทย์ใหม่', 'New questions')}</button></div>
+      <p class="small muted">${empty ? L('เลือกอย่างน้อย 1 แม่', 'Pick at least one table') : acc && acc.paid ? L('สมาชิก: ไม่จำกัดจำนวนชุด', 'Member: no limit') : on && Sheet.info.signedIn && acc && acc.free ? L('ฟรีเดือนนี้เหลือ ', 'Free sets left: ') + acc.free.left + '/' + acc.free.limit + L(' ชุด นับตอนดาวน์โหลดหรือพิมพ์ ชุดเดิมโหลดซ้ำหรือโหลดทั้ง PDF และ Word นับครั้งเดียว', '. Counted when you download or print; the same set again, in any format, is free.') : L('บัญชีฟรีดาวน์โหลดหรือพิมพ์ได้เดือนละ 2 ชุด สมาชิกไม่จำกัด', 'Free account: 2 sets a month. Members: no limit.')}</p>
     </div>
     <div class="sheet-view" ref=${wrap}><p class="small muted">${L('ตัวอย่าง ', 'Preview: ')}${pages} ${L('หน้า', 'pages')}</p>${empty ? null : html`<div class="sheet-scale" style=${'zoom:' + scale}><${SheetPages} cfg=${c} qs=${qs} /></div>`}</div>
   </section>`;
